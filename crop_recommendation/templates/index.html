@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CropSense — AI Crop Recommendation</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: #fdf6ec;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 0 16px 60px;
+      color: #2c1a0e;
+    }
+
+    /* ── Hero banner ── */
+    .hero {
+      width: 100%;
+      background: linear-gradient(135deg, #e8a020 0%, #c96b10 100%);
+      padding: 0 16px;
+      margin-bottom: 36px;
+    }
+    .hero-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 40px 0 36px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .hero-icon {
+      width: 60px; height: 60px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 16px;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .hero-icon svg { width: 34px; height: 34px; fill: #fff; }
+    .hero-text h1 {
+      font-size: 2rem;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+    }
+    .hero-text p {
+      font-size: 0.95rem;
+      color: rgba(255,255,255,0.85);
+      margin-top: 5px;
+    }
+
+    /* ── Main content wrapper ── */
+    .wrap {
+      width: 100%;
+      max-width: 860px;
+    }
+
+    /* ── Section label ── */
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #c96b10;
+      margin-bottom: 14px;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: #ffffff;
+      border: 1px solid #f0d9bc;
+      border-radius: 16px;
+      padding: 32px 36px;
+      width: 100%;
+    }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 20px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+
+    .field-box {
+      background: #fff9f2;
+      border: 1.5px solid #f0d9bc;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .field-box:focus-within {
+      border-color: #e8a020;
+      box-shadow: 0 0 0 3px rgba(232,160,32,.15);
+    }
+    .field-box.error {
+      border-color: #dc3545;
+      box-shadow: 0 0 0 3px rgba(220,53,69,.12);
+    }
+
+    .field-prefix {
+      padding: 0 10px;
+      font-size: 1rem;
+      color: #c96b10;
+      background: #fdf0dc;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      border-right: 1.5px solid #f0d9bc;
+      min-height: 44px;
+    }
+    .field-prefix svg { width: 16px; height: 16px; fill: #c96b10; }
+
+    input[type="number"] {
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 10px 12px;
+      color: #2c1a0e;
+      font-size: 0.95rem;
+      width: 100%;
+      -moz-appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #7a4010;
+    }
+    label span.unit {
+      font-weight: 400;
+      color: #b07040;
+      margin-left: 3px;
+    }
+    .hint { font-size: 0.7rem; color: #b07040; }
+
+    /* ── Divider ── */
+    .divider {
+      border: none;
+      border-top: 1px solid #f0d9bc;
+      margin: 28px 0;
+    }
+
+    /* ── Button ── */
+    .btn-wrap { text-align: center; }
+    button {
+      background: #e8a020;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px 52px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.02em;
+      transition: background .2s, transform .1s;
+      min-width: 220px;
+    }
+    button:hover { background: #c96b10; }
+    button:active { transform: scale(.97); }
+    button:disabled { background: #f0d9bc; color: #b07040; cursor: not-allowed; }
+
+    .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2.5px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result panel ── */
+    #result-panel {
+      display: none;
+      margin-top: 24px;
+      border-radius: 14px;
+      padding: 28px 32px;
+      text-align: center;
+    }
+    #result-panel.success {
+      background: #fff8ed;
+      border: 2px solid #e8a020;
+    }
+    #result-panel.failure {
+      background: #fff5f5;
+      border: 2px solid #dc3545;
+    }
+    .res-icon {
+      font-size: 2.6rem;
+      margin-bottom: 8px;
+      display: block;
+    }
+    .res-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: #c96b10;
+      margin-bottom: 6px;
+    }
+    .res-crop {
+      font-size: 2.4rem;
+      font-weight: 800;
+      color: #c96b10;
+      letter-spacing: -0.5px;
+      text-transform: capitalize;
+    }
+    .res-sub { font-size: 0.88rem; color: #7a4010; margin-top: 8px; }
+    .res-error { font-size: 0.92rem; color: #dc3545; }
+
+    /* ── Info strip ── */
+    .info-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .info-chip {
+      background: #fff;
+      border: 1px solid #f0d9bc;
+      border-radius: 10px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .chip-dot {
+      width: 8px; height: 8px;
+      background: #e8a020;
+      border-radius: 50%;
+      margin-top: 5px;
+      flex-shrink: 0;
+    }
+    .info-chip strong {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #2c1a0e;
+      margin-bottom: 2px;
+    }
+    .info-chip span { font-size: 0.75rem; color: #7a4010; }
+
+    /* ── Footer ── */
+    footer {
+      margin-top: 48px;
+      font-size: 0.74rem;
+      color: #b07040;
+      border-top: 1px solid #f0d9bc;
+      width: 100%;
+      max-width: 860px;
+      padding-top: 16px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Hero -->
+  <div class="hero">
+    <div class="hero-inner">
+      <div class="hero-icon">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 8C8 10 5.9 16.17 3.82 21H5.5C6.5 18 8 15.11 12 13c-1.27 2.28-2 4.93-2 7h2c0-5 3-9.47 7-12 0 0-1.14 1.86-1.09 4.36C19.26 10.89 20 8.83 20 6c-1.11.73-2.28 1.39-3 2z"/>
+        </svg>
+      </div>
+      <div class="hero-text">
+        <h1>CropSense</h1>
+        <p>AI-powered crop recommendation — enter your soil &amp; climate data to find the best crop for your field</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <!-- Form card -->
+    <p class="section-label">Soil &amp; Climate Parameters</p>
+    <div class="card">
+      <form id="crop-form" novalidate>
+        <div class="grid">
+
+          <div class="field">
+            <label for="N">Nitrogen (N) <span class="unit">kg/ha</span></label>
+            <div class="field-box" id="box-N">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M5 3h2l4 8V3h2v18h-2l-4-8v8H5V3zm8 0h2v18h-2V3z"/></svg>
+              </span>
+              <input type="number" id="N" name="N" placeholder="e.g. 90" step="any" required />
+            </div>
+            <span class="hint">Range: 0 – 140</span>
+          </div>
+
+          <div class="field">
+            <label for="P">Phosphorus (P) <span class="unit">kg/ha</span></label>
+            <div class="field-box" id="box-P">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M6 3h5a4 4 0 0 1 0 8H8v10H6V3zm2 2v4h3a2 2 0 0 0 0-4H8z"/></svg>
+              </span>
+              <input type="number" id="P" name="P" placeholder="e.g. 42" step="any" required />
+            </div>
+            <span class="hint">Range: 5 – 145</span>
+          </div>
+
+          <div class="field">
+            <label for="K">Potassium (K) <span class="unit">kg/ha</span></label>
+            <div class="field-box" id="box-K">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M6 3h2v8l5-8h2.5l-4.5 7 5 11H14l-4-8.5-2 3V21H6V3z"/></svg>
+              </span>
+              <input type="number" id="K" name="K" placeholder="e.g. 43" step="any" required />
+            </div>
+            <span class="hint">Range: 5 – 205</span>
+          </div>
+
+          <div class="field">
+            <label for="temperature">Temperature <span class="unit">°C</span></label>
+            <div class="field-box" id="box-temperature">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M15 13V5a3 3 0 0 0-6 0v8a5 5 0 1 0 6 0zm-3 7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+              </span>
+              <input type="number" id="temperature" name="temperature" placeholder="e.g. 20.8" step="any" required />
+            </div>
+            <span class="hint">Range: 8 – 44</span>
+          </div>
+
+          <div class="field">
+            <label for="humidity">Humidity <span class="unit">%</span></label>
+            <div class="field-box" id="box-humidity">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15v-4H7l5-8v4h4l-5 8z"/></svg>
+              </span>
+              <input type="number" id="humidity" name="humidity" placeholder="e.g. 82" step="any" required />
+            </div>
+            <span class="hint">Range: 14 – 100</span>
+          </div>
+
+          <div class="field">
+            <label for="ph">Soil pH</label>
+            <div class="field-box" id="box-ph">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18A9 9 0 0 0 12 3zm1 13h-2v-6h2v6zm0-8h-2V6h2v2z"/></svg>
+              </span>
+              <input type="number" id="ph" name="ph" placeholder="e.g. 6.5" step="any" required />
+            </div>
+            <span class="hint">Range: 3.5 – 9.9</span>
+          </div>
+
+          <div class="field">
+            <label for="rainfall">Rainfall <span class="unit">mm</span></label>
+            <div class="field-box" id="box-rainfall">
+              <span class="field-prefix">
+                <svg viewBox="0 0 24 24"><path d="M12 2C9 7 6 10.5 6 14a6 6 0 0 0 12 0C18 10.5 15 7 12 2z"/></svg>
+              </span>
+              <input type="number" id="rainfall" name="rainfall" placeholder="e.g. 202" step="any" required />
+            </div>
+            <span class="hint">Range: 20 – 300</span>
+          </div>
+
+        </div>
+
+        <hr class="divider" />
+
+        <div class="btn-wrap">
+          <button type="submit" id="submit-btn">
+            <span id="btn-text">Recommend Crop</span>
+            <div class="spinner" id="spinner"></div>
+          </button>
+        </div>
+      </form>
+
+      <!-- Result -->
+      <div id="result-panel">
+        <span class="res-icon" id="res-icon"></span>
+        <div class="res-label" id="res-label">Recommended Crop</div>
+        <div class="res-crop" id="res-crop"></div>
+        <div class="res-sub" id="res-sub"></div>
+        <div class="res-error" id="res-error"></div>
+      </div>
+    </div>
+
+    <!-- Info chips -->
+    <div class="info-strip">
+      <div class="info-chip">
+        <div class="chip-dot"></div>
+        <div><strong>Model</strong><span>IBM Watson ML — AutoAI</span></div>
+      </div>
+      <div class="info-chip">
+        <div class="chip-dot"></div>
+        <div><strong>Region</strong><span>Sydney (au-syd)</span></div>
+      </div>
+      <div class="info-chip">
+        <div class="chip-dot"></div>
+        <div><strong>Crops Supported</strong><span>22 crop types</span></div>
+      </div>
+      <div class="info-chip">
+        <div class="chip-dot"></div>
+        <div><strong>Input Features</strong><span>N, P, K, Temp, Humidity, pH, Rainfall</span></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer>
+    CropSense &mdash; Powered by IBM Watson Machine Learning &nbsp;|&nbsp; Made with IBM Bob
+  </footer>
+
+  <script>
+    const form        = document.getElementById('crop-form');
+    const submitBtn   = document.getElementById('submit-btn');
+    const btnText     = document.getElementById('btn-text');
+    const spinner     = document.getElementById('spinner');
+    const resultPanel = document.getElementById('result-panel');
+    const resCrop     = document.getElementById('res-crop');
+    const resSub      = document.getElementById('res-sub');
+    const resError    = document.getElementById('res-error');
+    const resLabel    = document.getElementById('res-label');
+    const resIcon     = document.getElementById('res-icon');
+
+    const fields = ['N','P','K','temperature','humidity','ph','rainfall'];
+
+    function setLoading(on) {
+      submitBtn.disabled = on;
+      btnText.style.display = on ? 'none' : 'inline';
+      spinner.style.display = on ? 'block' : 'none';
+    }
+
+    function showSuccess(crop) {
+      resultPanel.className = 'success';
+      resultPanel.style.display = 'block';
+      resIcon.textContent = getCropEmoji(crop);
+      resLabel.textContent = 'Recommended Crop';
+      resCrop.textContent = crop;
+      resSub.textContent = 'Based on your soil and climate parameters, this crop is best suited for your field.';
+      resError.textContent = '';
+    }
+
+    function showError(msg) {
+      resultPanel.className = 'failure';
+      resultPanel.style.display = 'block';
+      resIcon.textContent = '';
+      resLabel.textContent = 'Error';
+      resCrop.textContent = '';
+      resSub.textContent = '';
+      resError.textContent = msg;
+    }
+
+    function getCropEmoji(crop) {
+      const map = {
+        rice:'🌾', maize:'🌽', chickpea:'🫘', 'kidney beans':'🫘',
+        pigeonpeas:'🌿', mungbean:'🌿', blackgram:'🌿', lentil:'🫘',
+        pomegranate:'🍎', banana:'🍌', mango:'🥭', grapes:'🍇',
+        watermelon:'🍉', muskmelon:'🍈', apple:'🍎', orange:'🍊',
+        papaya:'🍈', coconut:'🥥', cotton:'🌸', jute:'🌿',
+        coffee:'☕', wheat:'🌾'
+      };
+      return map[crop.toLowerCase()] || '🌱';
+    }
+
+    form.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      let valid = true;
+      const payload = {};
+      fields.forEach(f => {
+        const el  = document.getElementById(f);
+        const box = document.getElementById('box-' + f);
+        const val = el.value.trim();
+        if (val === '' || isNaN(Number(val))) {
+          box.classList.add('error');
+          valid = false;
+        } else {
+          box.classList.remove('error');
+          payload[f] = val;
+        }
+      });
+      if (!valid) {
+        showError('Please fill in all fields with valid numbers.');
+        return;
+      }
+
+      setLoading(true);
+      resultPanel.style.display = 'none';
+
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (data.success) {
+          showSuccess(data.crop);
+        } else {
+          showError(data.error || 'Unexpected error from server.');
+        }
+      } catch (err) {
+        showError('Could not reach the server. Please check Flask is running.');
+      } finally {
+        setLoading(false);
+      }
+    });
+
+    fields.forEach(f => {
+      document.getElementById(f).addEventListener('input', function() {
+        document.getElementById('box-' + f).classList.remove('error');
+      });
+    });
+  </script>
+</body>
+</html>
